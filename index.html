@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembuat Kop Surat Otomatis</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat html2canvas untuk mengkonversi HTML ke Gambar -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Menggunakan font Inter secara default */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Gaya khusus untuk area pratinjau Kop Surat */
+        #letterhead-preview {
+            /* Menetapkan ukuran dasar untuk pratinjau agar mendekati 2000x400 px */
+            width: 100%; /* Lebar responsif */
+            max-width: 1000px; /* Batasi lebar di desktop */
+            min-height: 200px;
+            padding: 24px;
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            margin: 0 auto;
+            /* Penting: Setel ukuran font dasar untuk pratinjau */
+            font-size: 16px;
+        }
+
+        /* Kelas untuk Garis Pemisah Kop Surat */
+        .separator-line {
+            height: 3px; /* Ketebalan garis utama */
+            background-color: #374151; /* Warna gelap */
+            position: relative;
+            margin-top: 10px;
+        }
+
+        .separator-line::after {
+            content: '';
+            position: absolute;
+            bottom: -3px; /* Posisikan garis tipis di bawah garis utama */
+            left: 0;
+            width: 100%;
+            height: 1px; /* Ketebalan garis tipis */
+            background-color: #6b7280; /* Warna lebih terang */
+        }
+        
+        /* Gaya untuk Kontainer Download yang disembunyikan */
+
+        /* Gaya untuk Konten Kop Surat di area Download (Skala resolusi tinggi) */
+
+        /* Menyesuaikan ukuran font untuk resolusi tinggi */
+        /* UKURAN FONT DISAMAKAN: text-2xl/60px */
+        #download-container .font-extrabold { font-weight: 800; }
+        #download-container .font-bold { font-weight: 700; }
+        #download-container .font-semibold { font-weight: 600; }
+
+        /* Tambahan untuk menyesuaikan jarak vertikal dan horizontal di resolusi tinggi */
+        #download-container .leading-none { line-height: 1; }
+        #download-container .tracking-wide { letter-spacing: 0.025em; }
+        
+        /* Ukuran logo diskalakan untuk resolusi tinggi */
+        #download-container .separator-line { height: 6px; margin-top: 20px; }
+        #download-container .separator-line::after { height: 2px; bottom: -6px; }
+
+        /* Sembunyikan kontainer unduhan di awal */
+        #download-container-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: -100;
+            opacity: 0;
+        }
+
+        /* Efek Loading */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #3b82f6;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* MODE DOWNLOAD: HILANGKAN OUTLINE & SHADOW */
+    .no-outline {
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+    }
+
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <span class="ml-3 text-lg font-semibold text-gray-700">Membuat Gambar...</span>
+    </div>
+
+    <div class="max-w-4xl mx-auto bg-white p-6 sm:p-8 rounded-xl shadow-2xl">
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-6 text-center">Generate Kop Surat Instansi</h1>
+        <p class="text-sm text-gray-500 mb-8 text-center">Developed by Galih MGBK SMP Balikpapan</p>
+
+        <!-- Formulir Input -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="md:col-span-2">
+                <label for="school-name" class="block text-sm font-medium text-gray-700">Nama Sekolah (Wajib Huruf Kapital Penuh)</label>
+                <input type="text" id="school-name" placeholder="CONTOH: SMP NEGERI 29 BALIKPAPAN" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 uppercase" oninput="updatePreview(this.value, 'schoolName')">
+            </div>
+
+            <div>
+                <label for="address-line1" class="block text-sm font-medium text-gray-700">Alamat - Sub Kop Surat Baris Pertama</label>
+                <input type="text" id="address-line1" placeholder="Contoh: Jalan Soekarno Hatta, Kilometer 9, Kelurahan Graha Indah" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 capitalize-first-word" oninput="updatePreview(this.value, 'address1')">
+            </div>
+
+            <div>
+                <label for="address-line2" class="block text-sm font-medium text-gray-700">No. Telpon, Kode Pos, e-mail dll - Sub Kop Surat Baris Kedua</label>
+                <!-- Dihapus class 'capitalize-first-word' dari input agar pengguna dapat mengetik email dalam huruf kecil -->
+                <input type="text" id="address-line2" placeholder="Contoh: Telepon (0542) 860390, Kode Pos 76129, email..." class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" oninput="updatePreview(this.value, 'address2')">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="logo-upload" class="block text-sm font-medium text-gray-700">Unggah Logo Sekolah (PNG disarankan, Maks 1MB)</label>
+                <input type="file" id="logo-upload" accept="image/png, image/jpeg" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" onchange="handleLogoUpload()">
+            </div>
+        </div>
+
+        <!-- Tombol Unduh -->
+        <div class="flex justify-center">
+            <button onclick="downloadLetterhead()" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 ease-in-out transform hover:scale-[1.02]">
+                Unduh Kop Surat (JPG)
+            </button>
+        </div>
+        
+        <!-- Area Pratinjau (Skala Normal) -->
+        <h2 class="text-xl font-semibold text-gray-800 mt-10 mb-4 text-center">Pratinjau Kop Surat</h2>
+        <div id="letterhead-preview" class="rounded-lg">
+            <div id="preview-content" class="flex justify-between items-center space-x-4">
+                
+                <!-- Logo Kiri: Logo Kota Balikpapan (FIXED) -->
+                <div id="balikpapan-logo-container" class="logo-container flex-shrink-0 w-20 h-20 flex justify-center items-center">
+                    <img id="balikpapan-logo" 
+                         src="https://i.postimg.cc/Q9v9Bxdq/1200px_Coat_of_arms_of_Balikpapan_svg.png" 
+                         alt="Logo Kota Balikpapan" 
+                         crossorigin="anonymous"
+                         class="max-w-full max-h-full object-contain">
+                </div>
+
+                <!-- Teks Kop (Center) -->
+                <div class="flex-grow min-w-0 mx-4">
+                    <!-- Teks Tetap (Pemerintah Kota Balikpapan) -->
+                    <div class="text-center">
+                        <!-- PERUBAHAN: text-3xl, leading-none, dan tracking-wide untuk menyesuaikan lebar -->
+                        <p class="text-3xl font-extrabold text-gray-900 leading-none tracking-wide">PEMERINTAH KOTA BALIKPAPAN</p>
+                        <!-- PERUBAHAN: leading-none untuk menjaga jarak vertikal minimal -->
+                        <p class="text-2xl font-extrabold text-gray-900 leading-none">DINAS PENDIDIKAN DAN KEBUDAYAAN</p>
+                        <p id="preview-school-name"
+                        class="text-2xl font-extrabold text-gray-900 leading-none">
+                        </p>
+                    </div>
+
+                    <!-- Teks Dinamis (Nama Sekolah) -->
+                    <div class="text-center"> <!-- Jarak rapat antara baris -->
+                        <p id="preview-school-name" class="text-2xl font-extrabold text-gray-900 leading-snug"></p>
+                    </div>
+
+                    <!-- Alamat Dinamis -->
+                    <div class="text-center text-xs font-medium text-gray-700 mt-1">
+                        <p id="preview-address-line1"></p>
+                        <p id="preview-address-line2"></p>
+                    </div>
+                </div>
+
+                <!-- Logo Kanan: Logo Sekolah (DINAMIS) -->
+                <div id="preview-school-logo-container" class="logo-container flex-shrink-0 w-20 h-20 flex justify-center items-center">
+                    <img id="preview-logo" src="" alt="Logo Sekolah" class="max-w-full max-h-full object-contain hidden">
+                    <div id="logo-placeholder" class="text-gray-400 text-xs text-center p-2 border border-dashed border-gray-300 rounded-lg w-full h-full flex items-center justify-center">
+                        Logo<br>Sekolah
+                    </div>
+                </div>
+            </div>
+            <!-- Garis Pemisah -->
+            <div class="separator-line mt-4"></div>
+        </div>
+    </div>
+
+    <!-- Kontainer Tersembunyi untuk Proses Unduh (Ukuran 2000x400) -->
+    <div id="download-container-wrapper" style="position:absolute; left:-9999px;">
+        <div id="download-content"></div>
+    </div>
+
+    <script>
+        const schoolNameInput = document.getElementById('school-name');
+        const addressLine1Input = document.getElementById('address-line1');
+        const addressLine2Input = document.getElementById('address-line2');
+        const logoUploadInput = document.getElementById('logo-upload');
+
+        const previewSchoolName = document.getElementById('preview-school-name');
+        const previewAddress1 = document.getElementById('preview-address-line1');
+        const previewAddress2 = document.getElementById('preview-address-line2');
+        const previewLogo = document.getElementById('preview-logo'); // Image tag for School Logo
+        const logoPlaceholder = document.getElementById('logo-placeholder');
+
+        let logoBase64 = null; // Base64 data for the uploaded school logo
+
+        // Fungsi utilitas untuk Title Case (Kapitalisasi Awal Kata)
+        function capitalizeFirstWord(text) {
+            if (!text) return '';
+            // Konversi seluruh teks menjadi huruf kecil terlebih dahulu
+            return text.toLowerCase().split(' ').map(word => {
+                if (!word) return '';
+                // Kapitalisasi huruf pertama setiap kata
+                return word.charAt(0).toUpperCase() + word.slice(1);
+            }).join(' ');
+        }
+
+        /**
+         * Formats Address Line 2 to ensure:
+         * 1. Text before 'email' is Title Cased.
+         * 2. The separator is consistently ', email '.
+         * 3. The email address itself is lowercase.
+         * @param {string} text - The raw input text.
+         * @returns {string} The formatted text.
+         */
+        function formatAddressLine2(text) {
+            if (!text) return '';
+
+            const keyword = "email";
+            // Cari indeks kata 'email' (case-insensitive)
+            const lowerCaseText = text.toLowerCase();
+            const keywordIndex = lowerCaseText.indexOf(keyword);
+
+            if (keywordIndex === -1) {
+                // Jika 'email' tidak ditemukan, terapkan Title Case biasa
+                return capitalizeFirstWord(text);
+            }
+
+            // 1. Bagian sebelum 'email'
+            // Ambil bagian sebelum 'email', hilangkan spasi/koma/titik/dsb di akhir untuk pembersihan
+            let beforeEmail = text.substring(0, keywordIndex);
+            
+            // Hapus karakter non-alfanumerik yang tidak diinginkan di akhir (misalnya: koma, spasi)
+            formattedBefore = beforeEmail.replace(/[\s,.;]+$/, '');
+
+            // Terapkan Title Case pada bagian sebelum 'email'
+            formattedBefore = capitalizeFirstWord(formattedBefore);
+
+            // 2. Bagian setelah 'email'
+            // Ambil sisa string setelah kata 'email', lalu trim untuk menghilangkan spasi berlebih
+            const afterEmailRaw = text.substring(keywordIndex + keyword.length).trim();
+            const formattedAfterEmail = afterEmailRaw.toLowerCase();
+            
+            // 3. Gabungkan dengan separator yang diinginkan: ", email "
+            // Ini menjamin selalu ada koma dan spasi sebelum 'email'.
+            return formattedBefore + ', email ' + formattedAfterEmail;
+        }
+
+
+        // Fungsi utama untuk memperbarui pratinjau
+        function updatePreview(value, field) {
+            if (field === 'schoolName') {
+                // Wajib kapital penuh
+                schoolNameInput.value = value.toUpperCase();
+                previewSchoolName.textContent = schoolNameInput.value;
+            } else if (field === 'address1') {
+                // Terapkan Title Case pada input field dan pratinjau
+                addressLine1Input.value = capitalizeFirstWord(value);
+                previewAddress1.textContent = addressLine1Input.value;
+            } else if (field === 'address2') {
+                // Menerapkan format khusus email ke pratinjau
+                const formattedValue = formatAddressLine2(value);
+                previewAddress2.textContent = formattedValue;
+            }
+        }
+
+        // Event listener untuk input
+        addressLine1Input.addEventListener('change', (e) => updatePreview(e.target.value, 'address1'));
+        addressLine2Input.addEventListener('change', (e) => updatePreview(e.target.value, 'address2'));
+        schoolNameInput.addEventListener('input', (e) => {
+             e.target.value = e.target.value.toUpperCase();
+             updatePreview(e.target.value, 'schoolName');
+        });
+        
+        // Inisialisasi pratinjau awal
+        // Menggunakan konten alamat yang spesifik seperti permintaan
+        updatePreview('Jalan Soekarno Hatta, Kilometer 9, Kelurahan Graha Indah, Kecamatan Balikpapan Utara', 'address1');
+        
+        // Memastikan nilai input awal sudah memiliki spasi yang benar
+        addressLine2Input.value = 'Telepon (0542) 860390, Kode Pos 76129, email smpnegerisatulima.bpapan@yahoo.co.id';
+        updatePreview(addressLine2Input.value, 'address2');
+        
+        // Fungsi untuk menangani unggahan Logo Sekolah
+        function handleLogoUpload() {
+            const file = logoUploadInput.files[0];
+            if (!file) {
+                logoBase64 = null;
+                previewLogo.src = "";
+                previewLogo.classList.add('hidden');
+                logoPlaceholder.classList.remove('hidden');
+                return;
+            }
+
+            // Batasi ukuran file
+            if (file.size > 1024 * 1024) { // 1MB
+                // Mengganti alert() dengan pesan di konsol atau UI kustom jika memungkinkan
+                console.error("Ukuran file terlalu besar. Maksimal 1MB.");
+                logoUploadInput.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                logoBase64 = e.target.result;
+                previewLogo.src = logoBase64;
+                previewLogo.classList.remove('hidden');
+                logoPlaceholder.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Fungsi untuk mengunduh Kop Surat
+        async function downloadLetterhead() {
+    const schoolName = schoolNameInput.value.trim();
+    if (!schoolName) {
+        alert("Nama Sekolah wajib diisi");
+        return;
+    }
+
+    const loading = document.getElementById('loading-overlay');
+    const preview = document.getElementById('letterhead-preview');
+
+    loading.classList.remove('hidden');
+
+    try {
+        // 🔴 HILANGKAN OUTLINE SAAT DOWNLOAD
+        preview.classList.add('no-outline');
+
+        await new Promise(r => setTimeout(r, 300));
+
+        const canvas = await html2canvas(preview, {
+            scale: 3,
+            useCORS: true,
+            backgroundColor: "#fff"
+        });
+
+        // === PNG OUTPUT ===
+        const png = canvas.toDataURL("image/png");
+
+        const link = document.createElement('a');
+        link.href = png;
+        link.download = `kop_surat_${schoolName.replace(/\s+/g, '_').toLowerCase()}.png`;
+        link.click();
+
+    } catch (err) {
+        console.error(err);
+        alert("Gagal mengunduh kop surat");
+    } finally {
+        // 🔵 KEMBALIKAN PREVIEW NORMAL
+        preview.classList.remove('no-outline');
+        loading.classList.add('hidden');
+    }
+}
+
+    </script>
+</body>
+</html>
